@@ -3,6 +3,7 @@
 // Vanskelighedsgrader: Let (tilfældig), Middel (70 % minimax), Svær (full minimax).
 // Tekster på dansk. Ingen backend.
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -329,23 +330,32 @@ class _NfcFaneState extends State<NfcFane> {
     '', 'http://www.', 'https://www.', 'http://', 'https://', 'tel:', 'mailto:',
   ];
 
-  String? _postTekst(NDEFRecord r) {
+  Uint8List _hexTilBytes(String hex) {
+    final ren = hex.replaceAll(RegExp(r'[^0-9a-fA-F]'), '');
+    final out = Uint8List(ren.length ~/ 2);
+    for (var i = 0; i < out.length; i++) {
+      out[i] = int.parse(ren.substring(i * 2, i * 2 + 2), radix: 16);
+    }
+    return out;
+  }
+
+  /// 'T' = tekst-post (statusbyte + sprogkode + tekst), 'U' = URI-post (praefikskode + uri).
+  String _postTekst(NDEFRawRecord r) {
+    final bytes = _hexTilBytes(r.payload);
+    if (bytes.isEmpty) return '';
+    final type = r.type.toUpperCase();
     try {
-      final p = r.payload;
-      if (p.isEmpty) return null;
-      final type = r.type == null ? '' : String.fromCharCodes(r.type!);
-      if (r.typeNameFormat == NDFTypeNameFormat.nfcWellKnown && type == 'T') {
-        final sprogLaengde = p[0] & 0x3F;
-        if (p.length > 1 + sprogLaengde) {
-          return utf8.decode(p.sublist(1 + sprogLaengde), allowMalformed: true);
+      if (type == '54') {
+        final sprogLaengde = bytes[0] & 0x3F;
+        if (bytes.length > 1 + sprogLaengde) {
+          return 'Tekst: ${utf8.decode(bytes.sublist(1 + sprogLaengde), allowMalformed: true)}';
         }
-      }
-      if (r.typeNameFormat == NDFTypeNameFormat.nfcWellKnown && type == 'U') {
-        final kode = p[0];
+      } else if (type == '55') {
+        final kode = bytes[0];
         final praefiks = kode < _uriPraefikser.length ? _uriPraefikser[kode] : '';
-        return 'URI: $praefiks${utf8.decode(p.sublist(1), allowMalformed: true)}';
+        return 'URI: $praefiks${utf8.decode(bytes.sublist(1), allowMalformed: true)}';
       }
-      return utf8.decode(p, allowMalformed: true);
+      return '${bytes.length} bytes';
     } catch (_) {
       return '(ukendt indhold)';
     }
@@ -358,13 +368,13 @@ class _NfcFaneState extends State<NfcFane> {
     });
     try {
       final tag = await FlutterNfcKit.poll(timeout: const Duration(seconds: 20));
-      var res = 'Brik læst ✔\nSerienummer: ${tag.id}\nType: ${tag.type} (${tag.standard})';
+      var res = 'Brik læst ✔\nSerienummer: ${tag.id}\nType: ${tag.type.name} (${tag.standard})';
       if (tag.ndefAvailable == true) {
-        final poster = await FlutterNfcKit.ndefRead();
+        final poster = await FlutterNfcKit.readNDEFRawRecords();
         res += '\nNDEF-poster: ${poster.length}';
         for (final r in poster.take(4)) {
           final t = _postTekst(r);
-          if (t != null && t.trim().isNotEmpty) res += '\n• $t';
+          if (t.isNotEmpty) res += '\n• $t';
         }
       } else {
         res += '\nIngen NDEF-data – brikken er tom eller ikke NDEF-formateret.';
