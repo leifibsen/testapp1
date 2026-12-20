@@ -26,11 +26,14 @@ adskilles altid.
 
 ## 3. Konventioner
 
-- Brugertekster og fejlbeskeder: **norsk (nb)**. Kodekommentarer: dansk/norsk.
+- Brugertekster og fejlbeskeder: **dansk (da)**. Kodekommentarer og interne navne: dansk/norsk.
 - Design-tokens (farver, typografi, afstande) defineres ét sted (CSS `:root`-variabler)
-  og genbruges overalt – ingen hardkodede farver.
+  og genbruges overalt – ingen hardkodede farver. Kontrast skal være høj nok til dårligt
+  lys: mørk tekst på lys baggrund, tydelige kantfarver på aktive elementer.
+- Layout: **telefonformat** (app-kort på max ~380 px, `dvh`-baseret højde, `viewport-fit=cover`)
+  – samme størrelse som fremtidens APK/WebView, så web-versionen er reference-layoutet.
 - En afvist forretningsregel vises som **besked**, ikke som fejl. Fejl vises altid med
-  forståelig norsk tekst – aldrig rå tekniske stakke.
+  forståelig dansk tekst – aldrig rå tekniske stakke.
 
 ## 4. Datalag – invariant
 
@@ -82,5 +85,8 @@ adskilles altid.
 
 ## 10. Lærdom / faldgruber
 
-- [Tom fra start. Hver fundet fejl skrives her med rodårsag og den regel, der forhindrer
-  gentagelse – fx kom base-href-reglen i regel 7 af en reel fejl.]
+- **Pages skal aktiveres manuelt én gang** (`Settings → Pages → Source: GitHub Actions`):
+  GitHub App-tokenet kan ikke oprette sitet automatisk, så første deploy fejler i
+  `configure-pages` med «Resource not accessible by integration». Efter aktivering
+  re-kør deploy-manuelt fra run-siden (agenten kan ikke re-køre workflows).
+- [Nye faldgruber skrives her med rodårsag og den regel, der forhindrer gentagelse.]
