@@ -1,5 +1,6 @@
 // TestApp1 – Kryss og bolle mot datamaskinen + NFC-fane (pladsholder).
 // Version 261220b: Første version med to faner (Spil, NFC). Spilleren er X og starter.
+// Version 261220e: NFC-fanen kan slette (tømme) en brik for NDEF-data.
 // Vanskelighedsgrader: Let (tilfældig), Middel (70 % minimax), Svær (full minimax).
 // Tekster på dansk. Ingen backend.
 import 'dart:convert';
@@ -12,7 +13,7 @@ import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 
 void main() => runApp(const TestApp1());
 
-const appVersion = '261220d';
+const appVersion = '261220e';
 const appNavn = 'Kryss og bolle';
 
 const blaa = Color(0xFF1F5F8B);
@@ -325,6 +326,7 @@ class NfcFane extends StatefulWidget {
 class _NfcFaneState extends State<NfcFane> {
   String _resultat = '';
   bool _skanner = false;
+  bool _sletter = false;
 
   static const _uriPraefikser = <String>[
     '', 'http://www.', 'https://www.', 'http://', 'https://', 'tel:', 'mailto:',
@@ -392,6 +394,34 @@ class _NfcFaneState extends State<NfcFane> {
     }
   }
 
+  Future<void> _slet() async {
+    setState(() {
+      _sletter = true;
+      _resultat = 'Hold en brik op mod telefonen …';
+    });
+    try {
+      final tag = await FlutterNfcKit.poll(timeout: const Duration(seconds: 20));
+      await FlutterNfcKit.writeNDEFRawRecords(<NDEFRawRecord>[]);
+      await FlutterNfcKit.finish();
+      if (mounted) {
+        setState(() {
+          _resultat = 'Brik slettet ✔\nSerienummer: ${tag.id}\n'
+              'Indholdet er tømt – brikken kan genbruges.';
+          _sletter = false;
+        });
+      }
+    } catch (e) {
+      try { await FlutterNfcKit.finish(); } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _resultat = 'Sletning mislykkedes – brikken kan være låst eller skrivebeskyttet, '
+              'eller kontakten blev afbrudt. Prøv igen.';
+          _sletter = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final erWeb = kIsWeb;
@@ -420,19 +450,35 @@ class _NfcFaneState extends State<NfcFane> {
                       ? 'Web-versionen skanner via Web NFC (Chrome på Android) – den er '
                           'allerede aktiv der. Denne APK-version skanner via flutter_nfc_kit '
                           'og kræver en Android-telefon med NFC.'
-                      : 'Tryk på knappen og hold brikken op mod telefonens bagside.',
+                      : 'Tryk på en knap og hold brikken op mod telefonens bagside. '
+                          '«Slet brik» tømmer brikken for data, så den kan genbruges.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: svag, fontSize: 14),
                 ),
                 const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: erWeb || _skanner ? null : _scan,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: blaa,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  child: Text(_skanner ? 'Venter på brik …' : 'Start NFC-skanning'),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FilledButton(
+                      onPressed: erWeb || _skanner || _sletter ? null : _scan,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: blaa,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      child: Text(_skanner ? 'Venter på brik …' : 'Start NFC-skanning'),
+                    ),
+                    const SizedBox(width: 10),
+                    OutlinedButton(
+                      onPressed: erWeb || _skanner || _sletter ? null : _slet,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: roed,
+                        side: const BorderSide(color: roed),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      child: Text(_sletter ? 'Sletter …' : 'Slet brik'),
+                    ),
+                  ],
                 ),
                 if (_resultat.isNotEmpty) ...[
                   const SizedBox(height: 14),
