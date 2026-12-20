@@ -2,11 +2,12 @@ name: Build APK
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       build_name:
-        description: "Version (fx 261220b)"
+        description: "Version (fx 261220b); tom = aflæses fra mobile/lib/main.dart"
         required: false
 
 permissions:
@@ -28,6 +29,19 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Bestem versionsnavn
+        id: navn
+        run: |
+          NAVN="${{ inputs.build_name }}"
+          if [ -z "$NAVN" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            NAVN="${GITHUB_REF#refs/tags/v}"
+          fi
+          if [ -z "$NAVN" ]; then
+            NAVN=$(grep -o "appVersion = '[^']*'" mobile/lib/main.dart | cut -d"'" -f2)
+          fi
+          test -n "$NAVN" || { echo "FEJL: kunne ikke bestemme versionsnavn"; exit 1; }
+          echo "navn=$NAVN" >> "$GITHUB_OUTPUT"
+
       - name: Byg APK (kilde-overlay)
         run: |
           flutter config --no-analytics
@@ -40,19 +54,20 @@ jobs:
           fi
           cd /tmp/testapp1
           flutter pub get
-          NAVN="${{ inputs.build_name || 'dev' }}"
+          NAVN="${{ steps.navn.outputs.navn }}"
           flutter build apk --release --build-name="$NAVN"
           cp build/app/outputs/flutter-apk/app-release.apk /tmp/TestApp1-$NAVN.apk
           cp /tmp/TestApp1-$NAVN.apk "$GITHUB_WORKSPACE/"
+          echo "APK_NAVN=TestApp1-$NAVN.apk" >> "$GITHUB_ENV"
 
       - name: Upload artefakt
         uses: actions/upload-artifact@v4
         with:
-          name: TestApp1-${{ inputs.build_name || 'dev' }}
+          name: ${{ env.APK_NAVN }}
           path: TestApp1-*.apk
 
       - name: GitHub Release (kun ved tag)
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           files: TestApp1-*.apk

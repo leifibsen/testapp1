@@ -74,8 +74,12 @@ adskilles altid.
   En forkert base-sti får browseren til at hente kode fra et helt andet site – svært
   findelig fejl; værdien nævnes eksplicit her og ændres kun bevidst.
 - APK bygges **kun** af `build-apk.yml` (kilde-overlay scaffoldes i CI, app-id låst:
-  `dk.leifibsen.testapp1`) og udgives som **GitHub Release** – aldrig manuelt, aldrig i
-  git. Workflow_dispatch bygger kun et test-artefakt, tag `v<version>` laver release.
+  `dk.leifibsen.testapp1`) – **automatisk ved hver merge til main** (artefakt på run-siden,
+  version aflæses fra `appVersion` i `mobile/lib/main.dart`) og ved tag `v<version>`, hvor
+  APK'en automatisk lægges på **GitHub Release**. Ingen nøgler eller APK'er i git.
+- Udgivelse af en ny version: opret tag `v<version>` **fra din egen GitHub-konto**
+  (fx via Releases → Draft new release) – app-pushes udløser ikke tag-workflows, og
+  sessionens app-token har kun Actions: read (kan ikke dispatche).
 - Efter hver deploy verificeres det **deployede output** live (version, stier, indhold) –
   outputtet er det eneste bevis.
 
