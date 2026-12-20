@@ -99,7 +99,7 @@ int _minimax(List<String> b, bool erMeg) {
     return 0;
   }
   int? bedste;
-  for (var i = 0; i < antal; i++) {
+  for (var i = 0; i < 9; i++) {
     if (b[i].isNotEmpty) continue;
     b[i] = erMeg ? 'O' : 'X';
     final poeng = _minimax(b, !erMeg);
