@@ -8,8 +8,10 @@ nyt; denne fil er projektets fælles hukommelse.
 
 - **Kryss og bolle** – spilleren (X) mot datamaskinen (O) med tre vanskelighedsgrader
   (lett = tilfeldig, middels = 70 % minimax, vanskelig = full minimax).
-- To faner i appen: **Spil** og **NFC** (skanning av NFC-brikker på Android – første
-  versjon: Web NFC i web-appen, pladsholder i APK; faneinnholdet defineres videre senere).
+- To faner i appen: **Spil** og **NFC** (skanning af NFC-brikker). Web: Web NFC
+  (Chrome på Android; håndterer telefoner der ikke oplyser serienummer). APK:
+  `flutter_nfc_kit`; NFC-tilladelsen injiceres i CI med `sed` i det scaffoldede manifest
+  (skal gentages, hvis manifestet engang lægges i repoet som overlay).
 - Web-app først, **ingen backend ennå** – Supabase (Postgres + Auth) kommer senere; da
   legges repo-secrets `SUPABASE_URL`/`SUPABASE_KEY` til og datalaget (`data.js`) opprettes.
 - Web-deploy: GitHub Pages via GitHub Actions. APK: GitHub Releases via tag

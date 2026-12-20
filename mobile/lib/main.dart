@@ -2,13 +2,15 @@
 // Version 261220b: Første version med to faner (Spil, NFC). Spilleren er X og starter.
 // Vanskelighedsgrader: Let (tilfældig), Middel (70 % minimax), Svær (full minimax).
 // Tekster på dansk. Ingen backend.
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 void main() => runApp(const TestApp1());
 
-const appVersion = '261220b';
+const appVersion = '261220d';
 const appNavn = 'Kryss og bolle';
 
 const blaa = Color(0xFF1F5F8B);
@@ -309,15 +311,81 @@ class _SpilFaneState extends State<SpilFane> {
   }
 }
 
-// ---------------- NFC (pladsholder – defineres senere) ----------------
+// ---------------- NFC (skanning af brikker via flutter_nfc_kit) ----------------
 
-class NfcFane extends StatelessWidget {
+class NfcFane extends StatefulWidget {
   const NfcFane({super.key});
 
   @override
+  State<NfcFane> createState() => _NfcFaneState();
+}
+
+class _NfcFaneState extends State<NfcFane> {
+  String _resultat = '';
+  bool _skanner = false;
+
+  static const _uriPraefikser = <String>[
+    '', 'http://www.', 'https://www.', 'http://', 'https://', 'tel:', 'mailto:',
+  ];
+
+  String? _postTekst(NDEFRecord r) {
+    try {
+      final p = r.payload;
+      if (p.isEmpty) return null;
+      final type = r.type == null ? '' : String.fromCharCodes(r.type!);
+      if (r.typeNameFormat == NDFTypeNameFormat.nfcWellKnown && type == 'T') {
+        final sprogLaengde = p[0] & 0x3F;
+        if (p.length > 1 + sprogLaengde) {
+          return utf8.decode(p.sublist(1 + sprogLaengde), allowMalformed: true);
+        }
+      }
+      if (r.typeNameFormat == NDFTypeNameFormat.nfcWellKnown && type == 'U') {
+        final kode = p[0];
+        final praefiks = kode < _uriPraefikser.length ? _uriPraefikser[kode] : '';
+        return 'URI: $praefiks${utf8.decode(p.sublist(1), allowMalformed: true)}';
+      }
+      return utf8.decode(p, allowMalformed: true);
+    } catch (_) {
+      return '(ukendt indhold)';
+    }
+  }
+
+  Future<void> _scan() async {
+    setState(() {
+      _skanner = true;
+      _resultat = 'Hold en brik op mod telefonen …';
+    });
+    try {
+      final tag = await FlutterNfcKit.poll(timeout: const Duration(seconds: 20));
+      var res = 'Brik læst ✔\nSerienummer: ${tag.id}\nType: ${tag.type} (${tag.standard})';
+      if (tag.ndefAvailable == true) {
+        final poster = await FlutterNfcKit.ndefRead();
+        res += '\nNDEF-poster: ${poster.length}';
+        for (final r in poster.take(4)) {
+          final t = _postTekst(r);
+          if (t != null && t.trim().isNotEmpty) res += '\n• $t';
+        }
+      } else {
+        res += '\nIngen NDEF-data – brikken er tom eller ikke NDEF-formateret.';
+      }
+      await FlutterNfcKit.finish();
+      if (mounted) setState(() { _resultat = res; _skanner = false; });
+    } catch (e) {
+      try { await FlutterNfcKit.finish(); } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _resultat = 'Skanning mislykkedes: $e';
+          _skanner = false;
+        });
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final erWeb = kIsWeb;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Card(
           color: Colors.white,
@@ -330,19 +398,37 @@ class NfcFane extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: const [
-                Icon(Icons.nfc, size: 48, color: blaa),
-                SizedBox(height: 12),
-                Text('NFC-skanning kommer snart',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: tekst)),
-                SizedBox(height: 8),
+              children: [
+                const Icon(Icons.nfc, size: 48, color: blaa),
+                const SizedBox(height: 12),
+                Text(erWeb ? 'NFC i APK-versionen' : 'Skan en NFC-brik',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: tekst)),
+                const SizedBox(height: 8),
                 Text(
-                  'Faneindholdet defineres senere. Skanning af NFC-brikker på Android '
-                  'kræver NFC-tilladelse og et NFC-bibliotek – det tilføjes i en kommende '
-                  'version. Web-versionen kan allerede skanne via Web NFC (Chrome på Android).',
+                  erWeb
+                      ? 'Web-versionen skanner via Web NFC (Chrome på Android) – den er '
+                          'allerede aktiv der. Denne APK-version skanner via flutter_nfc_kit '
+                          'og kræver en Android-telefon med NFC.'
+                      : 'Tryk på knappen og hold brikken op mod telefonens bagside.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: svag, fontSize: 14),
+                  style: const TextStyle(color: svag, fontSize: 14),
                 ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: erWeb || _skanner ? null : _scan,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: blaa,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: Text(_skanner ? 'Venter på brik …' : 'Start NFC-skanning'),
+                ),
+                if (_resultat.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text(_resultat,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: tekst)),
+                ],
               ],
             ),
           ),
