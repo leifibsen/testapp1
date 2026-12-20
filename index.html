@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Kryds og bolle – faner: Spil (mod computeren) og NFC (skanning på Android), version 261220d.
+<!-- Kryds og bolle – faner: Spil (mod computeren) og NFC (skanning/sletning på Android), version 261220e.
      Telefonformat, høje kontrastfarver. Ingen backend. Tekster på dansk. -->
 <html lang="da">
 <head>
@@ -72,12 +72,13 @@
   .nfcboks p { margin:0; color:var(--svag); }
   .resultat { font-weight:700; white-space:pre-wrap; word-break:break-all; }
   .fejl { color:var(--roed); }
+  button.knapp.fare { color:var(--roed); border-color:var(--roed); }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <div class="top"><h1>Kryds og bolle</h1><span class="ver">v261220d</span></div>
+    <div class="top"><h1>Kryds og bolle</h1><span class="ver">v261220e</span></div>
     <div class="faner" role="tablist">
       <button id="fSpil" class="aktiv" role="tab">Spil</button>
       <button id="fNfc" role="tab">NFC</button>
@@ -100,16 +101,18 @@
     </section>
     <section class="side" id="nfc">
       <div class="nfcboks">
-        <p>Hold en NFC-brik op mod telefonen, og tryk på knappen. Faneindholdet udbygges
-           senere – første version viser brikkens serienummer og eventuelt tekstindhold.</p>
+        <p>Hold en NFC-brik op mod telefonen, og tryk på en knap. Skanning viser brikkens
+           serienummer og eventuelt tekstindhold. Sletning tømmer brikken for data, så den
+           kan genbruges – låste brikker kan ikke slettes.</p>
         <button class="knapp primaer" id="scan">Start NFC-skanning</button>
+        <button class="knapp fare" id="slet">Slet NFC-brik</button>
         <div class="resultat" id="nfcResultat"></div>
       </div>
     </section>
   </main>
 </div>
 <script>
-const VERSJON = "261220d";
+const VERSJON = "261220e";
 
 // ---------- faner ----------
 const faner = { spil: document.getElementById("fSpil"), nfc: document.getElementById("fNfc") };
@@ -230,9 +233,21 @@ nivaaEl.addEventListener("change", nyttSpil);
 // ---------- NFC (Web NFC – Chrome på Android) ----------
 const nfcResultat = document.getElementById("nfcResultat");
 const scanKnap = document.getElementById("scan");
-if (!("NDEFReader" in window)) {
-  scanKnap.disabled = true;
+const sletKnap = document.getElementById("slet");
+if (!("NDEFReader" in window)) scanKnap.disabled = true;
+if (!("NDEFWriter" in window)) sletKnap.disabled = true;
+if (!("NDEFReader" in window) && !("NDEFWriter" in window))
   nfcResultat.textContent = "Web NFC understøttes ikke i denne browser – kræver Chrome på Android.";
+
+function nfcSletFejl(e) {
+  if (e.name === "NotAllowedError")
+    return "Sletning blev afvist – tillad NFC i browseren, og prøv igen.";
+  if (e.name === "NotReadableError")
+    return "Brikken kunne ikke overskrives – den er låst eller skrivebeskyttet.";
+  if (e.name === "NotSupportedError")
+    return "Brikkens type understøtter ikke sletning.";
+  if (e.name === "AbortError") return "Sletning blev afbrudt.";
+  return "Sletning mislykkedes – hold brikken tættere på, og prøv igen.";
 }
 scanKnap.addEventListener("click", async () => {
   try {
@@ -262,6 +277,20 @@ scanKnap.addEventListener("click", async () => {
   } catch (e) {
     nfcResultat.className = "resultat fejl";
     nfcResultat.textContent = "Skanning mislykkedes: " + (e.message || e.name);
+  }
+});
+
+sletKnap.addEventListener("click", async () => {
+  try {
+    nfcResultat.className = "resultat";
+    nfcResultat.textContent = "Hold brikken op mod telefonen, så slettes den …";
+    const skriver = new NDEFWriter();
+    await skriver.scan();
+    await skriver.write([]); // tom NDEF-besked tømmer brikken
+    nfcResultat.textContent = "Brik slettet ✔\nIndholdet er tømt – brikken kan genbruges.";
+  } catch (e) {
+    nfcResultat.className = "resultat fejl";
+    nfcResultat.textContent = nfcSletFejl(e);
   }
 });
 
