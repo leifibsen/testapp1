@@ -49,8 +49,12 @@ jobs:
           rm -rf /tmp/testapp1/lib
           cp -r mobile/lib /tmp/testapp1/lib
           cp mobile/pubspec.yaml /tmp/testapp1/pubspec.yaml
+          MANIFEST=/tmp/testapp1/android/app/src/main/AndroidManifest.xml
           if [ -f mobile/android/app/src/main/AndroidManifest.xml ]; then
-            cp mobile/android/app/src/main/AndroidManifest.xml /tmp/testapp1/android/app/src/main/AndroidManifest.xml
+            cp mobile/android/app/src/main/AndroidManifest.xml "$MANIFEST"
+          else
+            sed -i 's|<application|<uses-permission android:name="android.permission.NFC"/>\n    <application|' "$MANIFEST"
+            sed -i 's|android:label="testapp1"|android:label="TestApp1"|' "$MANIFEST"
           fi
           cd /tmp/testapp1
           flutter pub get
