@@ -1,0 +1,157 @@
+<!doctype html>
+<!-- Kryss og bolle – spiller X mot datamaskinen (O), version 261219a. Ingen backend. -->
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kryss og bolle</title>
+<style>
+  :root { --bg:#f4f3ef; --kort:#fff; --tekst:#1f1d1a; --svag:#6b665d; --linje:#e2ded6;
+          --aksent:#1f5f8b; --aksent2:#d9822b; --gron:#2e7d32; --rod:#c62828; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tekst);
+         font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+         display:flex; min-height:100vh; align-items:center; justify-content:center; padding:16px; }
+  .kort { background:var(--kort); border:1px solid var(--linje); border-radius:12px;
+          padding:20px 24px; width:100%; max-width:380px; box-shadow:0 2px 10px rgba(0,0,0,.05); }
+  h1 { margin:0; font-size:20px; } .ver { color:var(--svag); font-size:12px; margin-left:8px; }
+  .status { margin:14px 0 10px; font-weight:600; min-height:24px; }
+  .status.vunnet { color:var(--gron); } .status.tapt { color:var(--rod); }
+  brett { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  brett button { aspect-ratio:1; font-size:34px; font-weight:700; border:1px solid var(--linje);
+                 border-radius:8px; background:#fafaf8; cursor:pointer; color:var(--aksent); }
+  brett button.o { color:var(--aksent2); }
+  brett button:disabled { cursor:default; }
+  brett button:not(:disabled):hover { background:#f0f4f8; }
+  .rad { display:flex; gap:8px; align-items:center; margin-top:14px; flex-wrap:wrap; }
+  select, button.knapp { font:inherit; padding:7px 14px; border-radius:8px;
+                         border:1px solid var(--linje); background:#fff; cursor:pointer; }
+  button.knapp.primaer { background:var(--aksent); border-color:var(--aksent); color:#fff; }
+  .stilling { margin-top:14px; color:var(--svag); font-size:14px; }
+  .stilling b { color:var(--tekst); }
+</style>
+</head>
+<body>
+<div class="kort">
+  <h1>Kryss og bolle<span class="ver">v261219a</span></h1>
+  <div class="status" id="status">Din tur – du er X</div>
+  <brett id="brett" aria-label="Spillebrett"></brett>
+  <div class="rad">
+    <label for="nivaa">Motstander:</label>
+    <select id="nivaa">
+      <option value="lett">Lett</option>
+      <option value="middels">Middels</option>
+      <option value="vanskelig" selected>Vanskelig (minimax)</option>
+    </select>
+    <button class="knapp primaer" id="nytt">Nytt spill</button>
+  </div>
+  <div class="stilling" id="stilling"></div>
+</div>
+<script>
+const VERSJON = "261219a";
+
+const brettEl = document.getElementById("brett");
+const statusEl = document.getElementById("status");
+const stillingEl = document.getElementById("stilling");
+const nivaaEl = document.getElementById("nivaa");
+
+let brett, ferdig, vent;
+let seier = JSON.parse(localStorage.getItem("kob_seier") || '{"x":0,"o":0,"u":0}');
+
+const LINJER = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+function vinner(b) {
+  for (const [a,c,d] of LINJER)
+    if (b[a] && b[a] === b[c] && b[a] === b[d]) return { tegn:b[a], linje:[a,c,d] };
+  return b.every(Boolean) ? { tegn:"uavgjort", linje:[] } : null;
+}
+
+function minimax(b, erMeg) {
+  const u = vinner(b);
+  if (u) return { poeng: u.tegn === "O" ? 10 - b.filter(Boolean).length
+                   : u.tegn === "X" ? b.filter(Boolean).length - 10 : 0 };
+  let beste = null;
+  for (let i = 0; i < 9; i++) {
+    if (b[i]) continue;
+    b[i] = erMeg ? "O" : "X";
+    const poeng = minimax(b, !erMeg).poeng;
+    b[i] = "";
+    if (!beste || (erMeg ? poeng > beste.poeng : poeng < beste.poeng)) beste = { i, poeng };
+  }
+  return beste;
+}
+
+function datamaskinTrekk() {
+  const nivaa = nivaaEl.value, ledige = brett.map((v,i) => v ? null : i).filter(v => v !== null);
+  if (!ledige.length) return -1;
+  if (nivaa === "lett") return ledige[Math.floor(Math.random() * ledige.length)];
+  const smart = minimax([...brett], true).i;
+  if (nivaa === "middels" && Math.random() < 0.3)
+    return ledige[Math.floor(Math.random() * ledige.length)];
+  return smart;
+}
+
+function vis() {
+  for (let i = 0; i < 9; i++) {
+    const kn = brettEl.children[i];
+    kn.textContent = brett[i];
+    kn.className = brett[i] === "O" ? "o" : "";
+    kn.disabled = ferdig || !!brett[i] || vent;
+  }
+  stillingEl.innerHTML = "Stilling: deg <b>" + seier.x + "</b> · meg <b>" + seier.o +
+                         "</b> · uavgjort <b>" + seier.u + "</b>";
+}
+
+function settStatus(t, klasse) {
+  statusEl.textContent = t;
+  statusEl.className = "status" + (klasse ? " " + klasse : "");
+}
+
+function avslutt() {
+  const u = vinner(brett);
+  if (!u) return false;
+  ferdig = true;
+  u.linje.forEach(i => brettEl.children[i].style.background = "#eef6ee");
+  if (u.tegn === "X") { seier.x++; settStatus("Du vant! 🎉", "vunnet"); }
+  else if (u.tegn === "O") { seier.o++; settStatus("Jeg vant denne gangen 😄", "tapt"); }
+  else { seier.u++; settStatus("Uavgjort – godt spilt!"); }
+  localStorage.setItem("kob_seier", JSON.stringify(seier));
+  vis();
+  return true;
+}
+
+function datamaskinTur() {
+  vent = true; vis();
+  setTimeout(() => {
+    const i = datamaskinTrekk();
+    vent = false;
+    if (i >= 0) brett[i] = "O";
+    if (!avslutt()) { settStatus("Din tur – du er X"); vis(); }
+  }, 350);
+}
+
+function klikk(i) {
+  if (ferdig || vent || brett[i]) return;
+  brett[i] = "X";
+  if (!avslutt()) datamaskinTur();
+}
+
+function nyttSpill() {
+  brett = Array(9).fill(""); ferdig = false; vent = false;
+  for (let i = 0; i < 9; i++) brettEl.children[i].style.background = "";
+  settStatus("Din tur – du er X");
+  vis();
+}
+
+for (let i = 0; i < 9; i++) {
+  const kn = document.createElement("button");
+  kn.addEventListener("click", () => klikk(i));
+  brettEl.appendChild(kn);
+}
+document.getElementById("nytt").addEventListener("click", nyttSpill);
+nivaaEl.addEventListener("change", nyttSpill);
+console.info("Kryss og bolle", VERSJON);
+nyttSpill();
+</script>
+</body>
+</html>

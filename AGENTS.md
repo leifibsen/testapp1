@@ -6,20 +6,19 @@ nyt; denne fil er projektets fælles hukommelse.
 
 ## 1. Projektet
 
-- Ny app: web-app til browseren **og** Android-APK af samme funktionalitet.
-- Backend: **Supabase** (Postgres + Auth). Databasen ligger **ikke** i dette repo.
-- Web-deploy: GitHub Pages via GitHub Actions. APK: GitHub Releases via tag.
-- [Udfyldes: hvad appen konkret gør, målgruppe, eventuel hjemmeside-URL.]
+- **Kryss og bolle** – spilleren (X) mot datamaskinen (O) med tre vanskelighetsgrader
+  (lett = tilfeldig, middels = 70 % minimax, vanskelig = full minimax).
+- Web-app først, **ingen backend ennå** – Supabase (Postgres + Auth) kommer senere; da
+  legges repo-secrets `SUPABASE_URL`/`SUPABASE_KEY` til og datalaget (`data.js`) opprettes.
+- Web-deploy: GitHub Pages via GitHub Actions (Pages-kilde = Actions, enablement: true).
+  APK: GitHub Releases via tag – kommer når mobil-kilden finnes.
 
 ## 2. Struktur
 
 | Sti | Indhold | Rolle |
 |---|---|---|
-| `index.html` m.fl. | Web-app-kilde (statisk HTML/CSS/JS) | Browseren |
-| `app/` | Kompileret web-build af mobilappen | Genereret af CI – redigeres aldrig manuelt |
-| `mobile/` | Mobil-app-kilde (kilde-overlay) | Kilde til APK'en |
-| `data.js` | Datalag | **Alle** backend-kald samles her (se regel 4) |
-| `.github/workflows/` | CI | `deploy-pages.yml`, `build-apk.yml` |
+| `index.html` | Kryss og bolle (statisk HTML/CSS/JS) | Hele spillet i én fil |
+| `.github/workflows/` | CI | `deploy-pages.yml` (Pages-deploy) |
 | `AGENTS.md` | Dette regelsæt | Projektets hukommelse |
 
 Byg-output i git undtages `app/` m.fl. kun, når CI lægger det der – kilde og byg
