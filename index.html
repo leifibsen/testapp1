@@ -1,57 +1,93 @@
 <!doctype html>
-<!-- Kryss og bolle – spiller X mot datamaskinen (O), version 261219a. Ingen backend. -->
-<html lang="nb">
+<!-- Kryds og bolle – spilleren (X) mod computeren (O), version 261220a. Layout i telefonformat,
+     høje kontrastfarver. Ingen backend. Tekster på dansk. -->
+<html lang="da">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kryss og bolle</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f5f8b">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Kryds og bolle</title>
 <style>
-  :root { --bg:#f4f3ef; --kort:#fff; --tekst:#1f1d1a; --svag:#6b665d; --linje:#e2ded6;
-          --aksent:#1f5f8b; --aksent2:#d9822b; --gron:#2e7d32; --rod:#c62828; }
+  :root {
+    --bg1:#dce9f2; --bg2:#f4f3ef; --kort:#ffffff; --tekst:#16232e; --svag:#5b6670;
+    --linje:#c9d3db; --blaa:#1f5f8b; --blaa-moerk:#123d5c; --orange:#c25a10;
+    --groen:#1b6e2f; --roed:#a51e1e; --vind:#dff0e2;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--tekst);
-         font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
-         display:flex; min-height:100vh; align-items:center; justify-content:center; padding:16px; }
-  .kort { background:var(--kort); border:1px solid var(--linje); border-radius:12px;
-          padding:20px 24px; width:100%; max-width:380px; box-shadow:0 2px 10px rgba(0,0,0,.05); }
-  h1 { margin:0; font-size:20px; } .ver { color:var(--svag); font-size:12px; margin-left:8px; }
-  .status { margin:14px 0 10px; font-weight:600; min-height:24px; }
-  .status.vunnet { color:var(--gron); } .status.tapt { color:var(--rod); }
-  brett { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-  brett button { aspect-ratio:1; font-size:34px; font-weight:700; border:1px solid var(--linje);
-                 border-radius:8px; background:#fafaf8; cursor:pointer; color:var(--aksent); }
-  brett button.o { color:var(--aksent2); }
+  html, body { height:100%; }
+  body { margin:0; color:var(--tekst);
+         font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+         display:flex; align-items:center; justify-content:center;
+         background:linear-gradient(160deg, var(--bg1), var(--bg2)); padding:10px; }
+  .app { background:var(--kort); border:1px solid var(--linje); border-radius:16px;
+         width:min(94vw, 380px); max-height:calc(100dvh - 20px);
+         display:flex; flex-direction:column; overflow:hidden;
+         box-shadow:0 6px 24px rgba(18,61,92,.18); }
+  header { background:var(--blaa); color:#fff; padding:14px 16px 12px;
+           display:flex; align-items:baseline; gap:8px; }
+  header h1 { margin:0; font-size:19px; letter-spacing:.3px; }
+  .ver { font-size:12px; opacity:.85; }
+  main { padding:14px 16px 16px; display:flex; flex-direction:column; flex:1; min-height:0; }
+  .status { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px;
+            min-height:26px; margin-bottom:10px; }
+  .status .chip { width:14px; height:14px; border-radius:4px; flex:none; }
+  .status.ok { color:var(--groen); } .status.ok .chip { background:var(--groen); }
+  .status.tabt { color:var(--roed); } .status.tabt .chip { background:var(--roed); }
+  .status.tur { color:var(--blaa-moerk); } .status.tur .chip { background:var(--orange); }
+  .status.uafgjort { color:var(--svag); } .status.uafgjort .chip { background:var(--svag); }
+  brett { display:grid; grid-template-columns:repeat(3,1fr); gap:8px;
+          width:100%; margin:0 auto;
+          max-width:min(86vw, 330px, calc(100dvh - 300px)); }
+  brett button { aspect-ratio:1; font-size:clamp(30px, 11vw, 44px); font-weight:800;
+                 border:2px solid var(--linje); border-radius:12px;
+                 background:#fbfcfd; cursor:pointer; line-height:1;
+                 transition:background .12s, transform .06s; }
+  brett button.x { color:var(--blaa); }
+  brett button.o { color:var(--orange); }
+  brett button:not(:disabled):hover { background:#eaf2f8; }
+  brett button:not(:disabled):active { transform:scale(.96); }
   brett button:disabled { cursor:default; }
-  brett button:not(:disabled):hover { background:#f0f4f8; }
-  .rad { display:flex; gap:8px; align-items:center; margin-top:14px; flex-wrap:wrap; }
-  select, button.knapp { font:inherit; padding:7px 14px; border-radius:8px;
-                         border:1px solid var(--linje); background:#fff; cursor:pointer; }
-  button.knapp.primaer { background:var(--aksent); border-color:var(--aksent); color:#fff; }
-  .stilling { margin-top:14px; color:var(--svag); font-size:14px; }
+  brett button.vind { background:var(--vind); border-color:var(--groen); }
+  .rod { display:flex; gap:10px; align-items:center; margin-top:14px; flex-wrap:wrap; }
+  .rod label { font-weight:600; color:var(--svag); }
+  select, button.knapp { font:inherit; font-weight:600; padding:8px 14px; border-radius:10px;
+                         border:2px solid var(--linje); background:#fff; cursor:pointer;
+                         color:var(--tekst); }
+  button.knapp.primaer { background:var(--blaa); border-color:var(--blaa-moerk); color:#fff; }
+  button.knapp.primaer:hover { background:var(--blaa-moerk); }
+  select:hover { border-color:var(--blaa); }
+  .stilling { margin-top:auto; padding-top:14px; color:var(--svag); font-size:14px;
+              display:flex; gap:14px; flex-wrap:wrap; }
   .stilling b { color:var(--tekst); }
+  .stilling .x { color:var(--blaa); font-weight:800; }
+  .stilling .o { color:var(--orange); font-weight:800; }
 </style>
 </head>
 <body>
-<div class="kort">
-  <h1>Kryss og bolle<span class="ver">v261219a</span></h1>
-  <div class="status" id="status">Din tur – du er X</div>
-  <brett id="brett" aria-label="Spillebrett"></brett>
-  <div class="rad">
-    <label for="nivaa">Motstander:</label>
-    <select id="nivaa">
-      <option value="lett">Lett</option>
-      <option value="middels">Middels</option>
-      <option value="vanskelig" selected>Vanskelig (minimax)</option>
-    </select>
-    <button class="knapp primaer" id="nytt">Nytt spill</button>
-  </div>
-  <div class="stilling" id="stilling"></div>
+<div class="app">
+  <header><h1>Kryds og bolle</h1><span class="ver">v261220a</span></header>
+  <main>
+    <div class="status tur" id="status"><span class="chip"></span><span id="statusTekst">Din tur – du er X</span></div>
+    <brett id="brett" aria-label="Spillebræt"></brett>
+    <div class="rod">
+      <label for="nivaa">Modstander:</label>
+      <select id="nivaa">
+        <option value="lett">Let</option>
+        <option value="middels">Middel</option>
+        <option value="vanskelig" selected>Svær (minimax)</option>
+      </select>
+      <button class="knapp primaer" id="nytt">Nyt spil</button>
+    </div>
+    <div class="stilling" id="stilling"></div>
+  </main>
 </div>
 <script>
-const VERSJON = "261219a";
+const VERSJON = "261220a";
 
 const brettEl = document.getElementById("brett");
 const statusEl = document.getElementById("status");
+const statusTekstEl = document.getElementById("statusTekst");
 const stillingEl = document.getElementById("stilling");
 const nivaaEl = document.getElementById("nivaa");
 
@@ -63,7 +99,7 @@ const LINJER = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
 function vinner(b) {
   for (const [a,c,d] of LINJER)
     if (b[a] && b[a] === b[c] && b[a] === b[d]) return { tegn:b[a], linje:[a,c,d] };
-  return b.every(Boolean) ? { tegn:"uavgjort", linje:[] } : null;
+  return b.every(Boolean) ? { tegn:"uafgjort", linje:[] } : null;
 }
 
 function minimax(b, erMeg) {
@@ -81,7 +117,7 @@ function minimax(b, erMeg) {
   return beste;
 }
 
-function datamaskinTrekk() {
+function computerTraek() {
   const nivaa = nivaaEl.value, ledige = brett.map((v,i) => v ? null : i).filter(v => v !== null);
   if (!ledige.length) return -1;
   if (nivaa === "lett") return ledige[Math.floor(Math.random() * ledige.length)];
@@ -95,51 +131,53 @@ function vis() {
   for (let i = 0; i < 9; i++) {
     const kn = brettEl.children[i];
     kn.textContent = brett[i];
-    kn.className = brett[i] === "O" ? "o" : "";
+    kn.className = brett[i] === "O" ? "o" : brett[i] === "X" ? "x" : "";
     kn.disabled = ferdig || !!brett[i] || vent;
   }
-  stillingEl.innerHTML = "Stilling: deg <b>" + seier.x + "</b> · meg <b>" + seier.o +
-                         "</b> · uavgjort <b>" + seier.u + "</b>";
+  stillingEl.innerHTML =
+    '<span><span class="x">X</span> dig <b>' + seier.x + '</b></span>' +
+    '<span><span class="o">O</span> computer <b>' + seier.o + '</b></span>' +
+    '<span>Uafgjort <b>' + seier.u + '</b></span>';
 }
 
-function settStatus(t, klasse) {
-  statusEl.textContent = t;
-  statusEl.className = "status" + (klasse ? " " + klasse : "");
+function settStatus(tekst, klasse) {
+  statusTekstEl.textContent = tekst;
+  statusEl.className = "status" + (klasse ? " " + klasse : " tur");
 }
 
-function avslutt() {
+function afslut() {
   const u = vinner(brett);
   if (!u) return false;
   ferdig = true;
-  u.linje.forEach(i => brettEl.children[i].style.background = "#eef6ee");
-  if (u.tegn === "X") { seier.x++; settStatus("Du vant! 🎉", "vunnet"); }
-  else if (u.tegn === "O") { seier.o++; settStatus("Jeg vant denne gangen 😄", "tapt"); }
-  else { seier.u++; settStatus("Uavgjort – godt spilt!"); }
+  if (u.tegn !== "uafgjort") u.linje.forEach(i => brettEl.children[i].classList.add("vind"));
+  if (u.tegn === "X") { seier.x++; settStatus("Du vandt! 🎉", "ok"); }
+  else if (u.tegn === "O") { seier.o++; settStatus("Computeren vandt denne gang", "tabt"); }
+  else { seier.u++; settStatus("Uafgjort – godt spillet!", "uafgjort"); }
   localStorage.setItem("kob_seier", JSON.stringify(seier));
   vis();
   return true;
 }
 
-function datamaskinTur() {
+function computerTur() {
   vent = true; vis();
   setTimeout(() => {
-    const i = datamaskinTrekk();
+    const i = computerTraek();
     vent = false;
     if (i >= 0) brett[i] = "O";
-    if (!avslutt()) { settStatus("Din tur – du er X"); vis(); }
+    if (!afslut()) { settStatus("Din tur – du er X", "tur"); vis(); }
   }, 350);
 }
 
 function klikk(i) {
   if (ferdig || vent || brett[i]) return;
   brett[i] = "X";
-  if (!avslutt()) datamaskinTur();
+  if (!afslut()) computerTur();
 }
 
-function nyttSpill() {
+function nyttSpil() {
   brett = Array(9).fill(""); ferdig = false; vent = false;
-  for (let i = 0; i < 9; i++) brettEl.children[i].style.background = "";
-  settStatus("Din tur – du er X");
+  for (let i = 0; i < 9; i++) brettEl.children[i].classList.remove("vind");
+  settStatus("Din tur – du er X", "tur");
   vis();
 }
 
@@ -148,10 +186,10 @@ for (let i = 0; i < 9; i++) {
   kn.addEventListener("click", () => klikk(i));
   brettEl.appendChild(kn);
 }
-document.getElementById("nytt").addEventListener("click", nyttSpill);
-nivaaEl.addEventListener("change", nyttSpill);
-console.info("Kryss og bolle", VERSJON);
-nyttSpill();
+document.getElementById("nytt").addEventListener("click", nyttSpil);
+nivaaEl.addEventListener("change", nyttSpil);
+console.info("Kryds og bolle", VERSJON);
+nyttSpil();
 </script>
 </body>
 </html>
