@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Kryds og bolle – faner: Spil (mod computeren) og NFC (skanning på Android), version 261220b.
+<!-- Kryds og bolle – faner: Spil (mod computeren) og NFC (skanning på Android), version 261220c.
      Telefonformat, høje kontrastfarver. Ingen backend. Tekster på dansk. -->
 <html lang="da">
 <head>
@@ -77,7 +77,7 @@
 <body>
 <div class="app">
   <header>
-    <div class="top"><h1>Kryds og bolle</h1><span class="ver">v261220b</span></div>
+    <div class="top"><h1>Kryds og bolle</h1><span class="ver">v261220c</span></div>
     <div class="faner" role="tablist">
       <button id="fSpil" class="aktiv" role="tab">Spil</button>
       <button id="fNfc" role="tab">NFC</button>
@@ -109,7 +109,7 @@
   </main>
 </div>
 <script>
-const VERSJON = "261220b";
+const VERSJON = "261220c";
 
 // ---------- faner ----------
 const faner = { spil: document.getElementById("fSpil"), nfc: document.getElementById("fNfc") };
@@ -241,10 +241,17 @@ scanKnap.addEventListener("click", async () => {
     const laeser = new NDEFReader();
     await laeser.scan();
     laeser.addEventListener("reading", ({ serial, message }) => {
-      let tekst = "Serienummer: " + serial;
+      const poster = message.records.length;
+      let tekst = "Brik læst ✔";
+      if (serial) tekst += "\nSerienummer: " + serial;
+      else tekst += "\nSerienummer: (ikke tilgængelig på denne telefon)";
+      if (poster === 0) tekst += "\nIngen NDEF-data – brikken er tom eller ikke NDEF-formateret.";
       for (const post of message.records) {
         if (post.recordType === "text")
           tekst += "\nTekst: " + new TextDecoder(post.encoding).decode(post.data);
+        else if (post.recordType === "url")
+          tekst += "\nURL: " + new TextDecoder().decode(post.data);
+        else tekst += "\nPost: " + post.recordType + " (" + post.data.byteLength + " bytes)";
       }
       nfcResultat.textContent = tekst;
     });
