@@ -6,20 +6,28 @@ nyt; denne fil er projektets fælles hukommelse.
 
 ## 1. Projektet
 
-- **Kryss og bolle** – spilleren (X) mot datamaskinen (O) med tre vanskelighetsgrader
+- **Kryss og bolle** – spilleren (X) mot datamaskinen (O) med tre vanskelighedsgrader
   (lett = tilfeldig, middels = 70 % minimax, vanskelig = full minimax).
+- To faner i appen: **Spil** og **NFC** (skanning av NFC-brikker på Android – første
+  versjon: Web NFC i web-appen, pladsholder i APK; faneinnholdet defineres videre senere).
 - Web-app først, **ingen backend ennå** – Supabase (Postgres + Auth) kommer senere; da
   legges repo-secrets `SUPABASE_URL`/`SUPABASE_KEY` til og datalaget (`data.js`) opprettes.
-- Web-deploy: GitHub Pages via GitHub Actions (Pages-kilde = Actions, enablement: true).
-  APK: GitHub Releases via tag – kommer når mobil-kilden finnes.
+- Web-deploy: GitHub Pages via GitHub Actions. APK: GitHub Releases via tag
+  (`build-apk.yml`, kilde-overlay i `mobile/`).
+- Spillets logikk finnes i **to implementasjoner** (web: vanilla JS; APK: Flutter/Dart) –
+  hold dem i synk ved endringer i regler eller vanskelighetsgrader.
 
 ## 2. Struktur
 
 | Sti | Indhold | Rolle |
 |---|---|---|
-| `index.html` | Kryss og bolle (statisk HTML/CSS/JS) | Hele spillet i én fil |
-| `.github/workflows/` | CI | `deploy-pages.yml` (Pages-deploy) |
+| `index.html` | Web-app: fanene Spil + NFC (statisk HTML/CSS/JS) | Browseren |
+| `mobile/` | Flutter-kilde-overlay (lib, pubspec) til **TestApp1.apk** | Android-appen |
+| `.github/workflows/` | CI | `deploy-pages.yml` (Pages), `build-apk.yml` (APK) |
 | `AGENTS.md` | Dette regelsæt | Projektets hukommelse |
+
+**applicationId er låst**: `dk.leifibsen.testapp1` (fra `--org dk.leifibsen
+--project-name testapp1` i CI). Ændres det, kan APK'en ikke installeres som opdatering.
 
 Byg-output i git undtages `app/` m.fl. kun, når CI lægger det der – kilde og byg
 adskilles altid.
@@ -66,7 +74,8 @@ adskilles altid.
   En forkert base-sti får browseren til at hente kode fra et helt andet site – svært
   findelig fejl; værdien nævnes eksplicit her og ændres kun bevidst.
 - APK bygges **kun** af `build-apk.yml` (kilde-overlay scaffoldes i CI, app-id låst:
-  [udfyld applicationId]) og udgives som **GitHub Release** – aldrig manuelt, aldrig i git.
+  `dk.leifibsen.testapp1`) og udgives som **GitHub Release** – aldrig manuelt, aldrig i
+  git. Workflow_dispatch bygger kun et test-artefakt, tag `v<version>` laver release.
 - Efter hver deploy verificeres det **deployede output** live (version, stier, indhold) –
   outputtet er det eneste bevis.
 

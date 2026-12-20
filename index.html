@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- Kryds og bolle – spilleren (X) mod computeren (O), version 261220a. Layout i telefonformat,
-     høje kontrastfarver. Ingen backend. Tekster på dansk. -->
+<!-- Kryds og bolle – faner: Spil (mod computeren) og NFC (skanning på Android), version 261220b.
+     Telefonformat, høje kontrastfarver. Ingen backend. Tekster på dansk. -->
 <html lang="da">
 <head>
 <meta charset="utf-8">
@@ -21,14 +21,20 @@
          display:flex; align-items:center; justify-content:center;
          background:linear-gradient(160deg, var(--bg1), var(--bg2)); padding:10px; }
   .app { background:var(--kort); border:1px solid var(--linje); border-radius:16px;
-         width:min(94vw, 380px); max-height:calc(100dvh - 20px);
+         width:min(94vw, 380px); height:calc(100dvh - 20px); max-height:760px;
          display:flex; flex-direction:column; overflow:hidden;
          box-shadow:0 6px 24px rgba(18,61,92,.18); }
-  header { background:var(--blaa); color:#fff; padding:14px 16px 12px;
-           display:flex; align-items:baseline; gap:8px; }
+  header { background:var(--blaa); color:#fff; padding:12px 16px 0; }
+  header .top { display:flex; align-items:baseline; gap:8px; }
   header h1 { margin:0; font-size:19px; letter-spacing:.3px; }
   .ver { font-size:12px; opacity:.85; }
-  main { padding:14px 16px 16px; display:flex; flex-direction:column; flex:1; min-height:0; }
+  .faner { display:flex; gap:4px; margin-top:10px; }
+  .faner button { flex:1; font:inherit; font-weight:700; font-size:15px; color:#dce9f2;
+                  background:transparent; border:none; border-bottom:3px solid transparent;
+                  padding:8px 4px; cursor:pointer; }
+  .faner button.aktiv { color:#fff; border-bottom-color:#fff; }
+  .side { display:none; flex-direction:column; flex:1; min-height:0; padding:14px 16px 16px; }
+  .side.aktiv { display:flex; }
   .status { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px;
             min-height:26px; margin-bottom:10px; }
   .status .chip { width:14px; height:14px; border-radius:4px; flex:none; }
@@ -38,7 +44,7 @@
   .status.uafgjort { color:var(--svag); } .status.uafgjort .chip { background:var(--svag); }
   brett { display:grid; grid-template-columns:repeat(3,1fr); gap:8px;
           width:100%; margin:0 auto;
-          max-width:min(86vw, 330px, calc(100dvh - 300px)); }
+          max-width:min(86vw, 330px, calc(100dvh - 360px)); }
   brett button { aspect-ratio:1; font-size:clamp(30px, 11vw, 44px); font-weight:800;
                  border:2px solid var(--linje); border-radius:12px;
                  background:#fbfcfd; cursor:pointer; line-height:1;
@@ -62,29 +68,61 @@
   .stilling b { color:var(--tekst); }
   .stilling .x { color:var(--blaa); font-weight:800; }
   .stilling .o { color:var(--orange); font-weight:800; }
+  .nfcboks { display:flex; flex-direction:column; gap:10px; align-items:flex-start; }
+  .nfcboks p { margin:0; color:var(--svag); }
+  .resultat { font-weight:700; white-space:pre-wrap; word-break:break-all; }
+  .fejl { color:var(--roed); }
 </style>
 </head>
 <body>
 <div class="app">
-  <header><h1>Kryds og bolle</h1><span class="ver">v261220a</span></header>
-  <main>
-    <div class="status tur" id="status"><span class="chip"></span><span id="statusTekst">Din tur – du er X</span></div>
-    <brett id="brett" aria-label="Spillebræt"></brett>
-    <div class="rod">
-      <label for="nivaa">Modstander:</label>
-      <select id="nivaa">
-        <option value="lett">Let</option>
-        <option value="middels">Middel</option>
-        <option value="vanskelig" selected>Svær (minimax)</option>
-      </select>
-      <button class="knapp primaer" id="nytt">Nyt spil</button>
+  <header>
+    <div class="top"><h1>Kryds og bolle</h1><span class="ver">v261220b</span></div>
+    <div class="faner" role="tablist">
+      <button id="fSpil" class="aktiv" role="tab">Spil</button>
+      <button id="fNfc" role="tab">NFC</button>
     </div>
-    <div class="stilling" id="stilling"></div>
+  </header>
+  <main>
+    <section class="side aktiv" id="spil">
+      <div class="status tur" id="status"><span class="chip"></span><span id="statusTekst">Din tur – du er X</span></div>
+      <brett id="brett" aria-label="Spillebræt"></brett>
+      <div class="rod">
+        <label for="nivaa">Modstander:</label>
+        <select id="nivaa">
+          <option value="lett">Let</option>
+          <option value="middels">Middel</option>
+          <option value="vanskelig" selected>Svær (minimax)</option>
+        </select>
+        <button class="knapp primaer" id="nytt">Nyt spil</button>
+      </div>
+      <div class="stilling" id="stilling"></div>
+    </section>
+    <section class="side" id="nfc">
+      <div class="nfcboks">
+        <p>Hold en NFC-brik op mod telefonen, og tryk på knappen. Faneindholdet udbygges
+           senere – første version viser brikkens serienummer og eventuelt tekstindhold.</p>
+        <button class="knapp primaer" id="scan">Start NFC-skanning</button>
+        <div class="resultat" id="nfcResultat"></div>
+      </div>
+    </section>
   </main>
 </div>
 <script>
-const VERSJON = "261220a";
+const VERSJON = "261220b";
 
+// ---------- faner ----------
+const faner = { spil: document.getElementById("fSpil"), nfc: document.getElementById("fNfc") };
+for (const [navn, kn] of Object.entries(faner)) {
+  kn.addEventListener("click", () => {
+    for (const [n, k] of Object.entries(faner)) {
+      k.classList.toggle("aktiv", n === navn);
+      document.getElementById(n).classList.toggle("aktiv", n === navn);
+    }
+  });
+}
+
+// ---------- spil ----------
 const brettEl = document.getElementById("brett");
 const statusEl = document.getElementById("status");
 const statusTekstEl = document.getElementById("statusTekst");
@@ -188,6 +226,38 @@ for (let i = 0; i < 9; i++) {
 }
 document.getElementById("nytt").addEventListener("click", nyttSpil);
 nivaaEl.addEventListener("change", nyttSpil);
+
+// ---------- NFC (Web NFC – Chrome på Android) ----------
+const nfcResultat = document.getElementById("nfcResultat");
+const scanKnap = document.getElementById("scan");
+if (!("NDEFReader" in window)) {
+  scanKnap.disabled = true;
+  nfcResultat.textContent = "Web NFC understøttes ikke i denne browser – kræver Chrome på Android.";
+}
+scanKnap.addEventListener("click", async () => {
+  try {
+    nfcResultat.className = "resultat";
+    nfcResultat.textContent = "Venter på brik … hold den op mod telefonen.";
+    const laeser = new NDEFReader();
+    await laeser.scan();
+    laeser.addEventListener("reading", ({ serial, message }) => {
+      let tekst = "Serienummer: " + serial;
+      for (const post of message.records) {
+        if (post.recordType === "text")
+          tekst += "\nTekst: " + new TextDecoder(post.encoding).decode(post.data);
+      }
+      nfcResultat.textContent = tekst;
+    });
+    laeser.addEventListener("readingerror", () => {
+      nfcResultat.className = "resultat fejl";
+      nfcResultat.textContent = "Læsefejl – prøv igen.";
+    });
+  } catch (e) {
+    nfcResultat.className = "resultat fejl";
+    nfcResultat.textContent = "Skanning mislykkedes: " + (e.message || e.name);
+  }
+});
+
 console.info("Kryds og bolle", VERSJON);
 nyttSpil();
 </script>
